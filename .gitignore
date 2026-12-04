@@ -1,11 +1,4 @@
-*.key
-*.pem
-*.p12
-*.db
-*.sqlite
-*.sqlite3
-*.log
-.env
-.env.*
-cloudflared/*.json
-.filebrowser/*.key
+.password
+.password_hash
+__pycache__/
+*.py[cod]

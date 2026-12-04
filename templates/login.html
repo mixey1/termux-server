@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>File Tree Viewer — Вход</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #1e1e1e; color: #d4d4d4; }
+        .login-container { max-width: 400px; margin: 10vh auto; background: #252526; padding: 40px; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+        h1 { color: #569cd6; margin-bottom: 20px; text-align: center; }
+        input { width: 100%; padding: 12px; background: #1e1e1e; color: #d4d4d4; border: 1px solid #3c3c3c; border-radius: 4px; font-size: 16px; margin-bottom: 15px; }
+        input:focus { outline: none; border-color: #569cd6; }
+        button { width: 100%; padding: 12px; background: #0e639c; color: white; border: none; border-radius: 4px; font-size: 16px; cursor: pointer; }
+        button:hover { background: #1177bb; }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <h1>🔐 File Tree Viewer</h1>
+        <input type="password" id="password" placeholder="Пароль" autofocus />
+        <button id="login-btn">Войти</button>
+    </div>
+    <script>
+        const btn = document.getElementById('login-btn');
+        const pwd = document.getElementById('password');
+        async function doLogin() {
+            try {
+                const res = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({password: pwd.value})
+                });
+                if (res.ok) { window.location.href = '/'; }
+                else { const data = await res.json(); pwd.value = ''; alert(data.error || 'Неверный пароль'); }
+            } catch (e) { alert('Ошибка: ' + e.message); }
+        }
+        btn.addEventListener('click', doLogin);
+        pwd.addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
+    </script>
+</body>
+</html>

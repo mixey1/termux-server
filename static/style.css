@@ -1,0 +1,177 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #1a1a1a; color: #e0e0e0; height: 100dvh; overflow: hidden; position: fixed; width: 100%; top: 0; left: 0; }
+
+.xp-container { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+
+.xp-header { background: linear-gradient(180deg, #2b2b2b 0%, #1f1f1f 100%); border-bottom: 2px solid #ff9800; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.xp-title { color: #ff9800; font-size: 18px; font-weight: 700; letter-spacing: 0.5px; }
+.xp-controls { display: flex; gap: 8px; align-items: center; }
+#search { padding: 6px 12px; background: #1a1a1a; color: #e0e0e0; border: 1px solid #3a3a3a; border-radius: 4px; font-size: 13px; min-width: 200px; }
+#search:focus { outline: none; border-color: #ff9800; }
+.xp-btn { padding: 6px 10px; background: #2b2b2b; color: #ff9800; border: 1px solid #3a3a3a; border-radius: 4px; cursor: pointer; font-size: 14px; }
+.xp-btn:hover { background: #3a3a3a; border-color: #ff9800; }
+
+.xp-main { flex: 1; display: flex; overflow: hidden; min-height: 0; }
+
+.xp-tree { width: 280px; background: #212121; border-right: 1px solid #333; display: flex; flex-direction: column; overflow: hidden; }
+.xp-files { flex: 1; background: #1a1a1a; display: flex; flex-direction: column; overflow: hidden; }
+.xp-divider { width: 4px; background: #333; cursor: col-resize; flex-shrink: 0; }
+.xp-divider:hover { background: #ff9800; }
+.xp-divider.touch-active { background: #ff9800; }
+
+.panel-header { padding: 8px 12px; background: #2b2b2b; border-bottom: 1px solid #3a3a3a; font-size: 12px; color: #ff9800; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; display: flex; justify-content: space-between; align-items: center; }
+#current-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 70%; color: #e0e0e0; font-weight: 400; text-transform: none; }
+.sel-info { color: #ff9800; font-size: 12px; }
+
+.tree-scroll, .files-scroll { flex: 1; overflow-y: auto; padding: 4px 0; }
+
+/* Дерево */
+.tree-root { padding: 4px 0; }
+.tree-item { display: flex; align-items: center; padding: 4px 8px; cursor: pointer; font-size: 13px; user-select: none; }
+.tree-item:hover { background: #2f2f2f; }
+.tree-item.active { background: #3a2a00; color: #ff9800; }
+.tree-item.selected { background: #1a3a5a; }
+.tree-arrow { width: 14px; color: #888; font-size: 10px; flex-shrink: 0; }
+.tree-icon { margin: 0 6px 0 2px; font-size: 14px; flex-shrink: 0; }
+.tree-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-children { margin-left: 14px; border-left: 1px dashed #3a3a3a; padding-left: 4px; }
+.tree-empty { color: #555; font-style: italic; font-size: 11px; padding: 4px 8px 4px 22px; }
+
+/* Файлы */
+.file-row { display: flex; align-items: center; padding: 6px 12px; cursor: pointer; font-size: 13px; border-bottom: 1px solid #252525; }
+.file-row:hover { background: #2a2a2a; }
+.file-row.selected { background: #1a3a5a; }
+.file-check { margin-right: 10px; cursor: pointer; accent-color: #ff9800; width: 14px; height: 14px; flex-shrink: 0; }
+.file-icon { margin-right: 10px; font-size: 16px; flex-shrink: 0; }
+.file-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-size { color: #888; font-size: 12px; margin-left: 12px; min-width: 70px; text-align: right; }
+
+.xp-footer { background: #2b2b2b; border-top: 2px solid #ff9800; padding: 8px 16px; display: flex; gap: 12px; flex-shrink: 0; z-index: 100; min-height: 50px; }
+.xp-menu-btn { flex: 1; padding: 10px; background: linear-gradient(180deg, #ff9800 0%, #e65100 100%); color: #1a1a1a; border: none; border-radius: 4px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.xp-menu-btn:hover { background: linear-gradient(180deg, #ffb74d 0%, #ff9800 100%); }
+
+/* Меню попап */
+.menu-popup { position: fixed; background: #2b2b2b; border: 1px solid #ff9800; border-radius: 4px; box-shadow: 0 4px 16px rgba(0,0,0,0.6); z-index: 2000; min-width: 220px; padding: 4px 0; }
+.context-menu { position: absolute; background: #2b2b2b; border: 1px solid #ff9800; border-radius: 4px; box-shadow: 0 4px 16px rgba(0,0,0,0.6); z-index: 2000; min-width: 200px; padding: 4px 0; }
+.menu-item { padding: 8px 16px; cursor: pointer; font-size: 13px; }
+.menu-item:hover { background: #3a2a00; color: #ff9800; }
+.menu-item.danger { color: #f48771; }
+.menu-item.danger:hover { background: #5a1d1d; }
+.menu-sep { height: 1px; background: #3a3a3a; margin: 4px 0; }
+
+/* Модалка */
+.modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); display: flex; justify-content: center; align-items: center; z-index: 1000; }
+.modal-content { background: #252526; border: 1px solid #ff9800; border-radius: 8px; width: 90%; max-width: 1200px; height: 90%; display: flex; flex-direction: column; }
+.modal-header { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; border-bottom: 1px solid #3a3a3a; }
+.modal-header h2 { font-size: 16px; color: #ff9800; }
+.modal-actions { display: flex; gap: 8px; }
+.modal-actions button { padding: 6px 12px; background: #0e639c; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; }
+.modal-actions button:hover { background: #1177bb; }
+.close-btn { background: transparent !important; color: #e0e0e0 !important; font-size: 24px !important; }
+.modal-body { flex: 1; overflow: auto; padding: 16px; }
+.preview-image { max-width: 100%; max-height: 70vh; display: block; margin: 0 auto; }
+.pdf-viewer { width: 100%; height: 70vh; border: none; }
+.plain-text { background: #1a1a1a; padding: 12px; border-radius: 4px; font-family: 'Courier New', monospace; font-size: 13px; white-space: pre-wrap; }
+.binary-info { text-align: center; padding: 40px; }
+.download-btn { display: inline-block; padding: 10px 20px; margin-top: 10px; background: #ff9800; color: #1a1a1a; text-decoration: none; border-radius: 4px; font-weight: 600; }
+
+/* Поиск в редакторе */
+.search-replace-panel { position: absolute; top: 0; left: 0; right: 0; background: #2b2b2b; border-bottom: 1px solid #ff9800; padding: 8px 12px; z-index: 15; }
+.search-row, .replace-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+.search-replace-panel input[type="text"] { flex: 1; padding: 6px 10px; background: #1a1a1a; color: #e0e0e0; border: 1px solid #3a3a3a; border-radius: 3px; font-family: monospace; font-size: 13px; }
+.search-replace-panel input:focus { outline: none; border-color: #ff9800; }
+.search-replace-panel button { padding: 6px 10px; background: #0e639c; color: white; border: none; border-radius: 3px; cursor: pointer; font-size: 12px; }
+.search-replace-panel .btn-close { background: #a12626; }
+.search-options { display: flex; gap: 12px; align-items: center; font-size: 12px; color: #aaa; }
+.search-options label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.match-count { margin-left: auto; color: #ff9800; }
+
+.loading, .empty { text-align: center; padding: 30px; color: #666; font-style: italic; }
+.error { background: #5a1d1d; color: #f48771; padding: 12px; border-radius: 4px; margin: 8px; }
+
+.CodeMirror { height: auto !important; font-family: 'Courier New', monospace; font-size: 13px; border-radius: 4px; }
+
+/* Скроллбары */
+.tree-scroll::-webkit-scrollbar, .files-scroll::-webkit-scrollbar { width: 8px; }
+.tree-scroll::-webkit-scrollbar-track, .files-scroll::-webkit-scrollbar-track { background: #1a1a1a; }
+.tree-scroll::-webkit-scrollbar-thumb, .files-scroll::-webkit-scrollbar-thumb { background: #444; border-radius: 4px; }
+.tree-scroll::-webkit-scrollbar-thumb:hover, .files-scroll::-webkit-scrollbar-thumb:hover { background: #ff9800; }
+
+@media (max-width: 768px) {
+    .xp-tree { width: 180px; }
+    #search { min-width: 120px; }
+    .xp-title { font-size: 14px; }
+}
+
+/* Подсветка всех совпадений поиска */
+.cm-search-highlight {
+    background: rgba(255, 255, 0, 0.4) !important;
+    border-bottom: 2px solid #ff9800;
+}
+
+/* Счётчик совпадений в строке поиска */
+.search-row .match-count {
+    color: #ff9800;
+    font-size: 12px;
+    margin-left: 8px;
+    white-space: nowrap;
+    font-weight: 600;
+}
+
+/* Подсветка всех совпадений */
+.cm-search-highlight {
+    background: rgba(255, 200, 0, 0.35) !important;
+    border-bottom: 2px solid #ff9800;
+    border-radius: 2px;
+}
+
+/* Активное совпадение (выделенное) */
+.CodeMirror-selected {
+    background: rgba(86, 156, 214, 0.4) !important;
+}
+
+/* Закрепить панель поиска сверху модального окна */
+.search-replace-panel {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 100 !important;
+    background: #2b2b2b !important;
+    border-bottom: 2px solid #ff9800 !important;
+    margin: 0 !important;
+}
+
+/* Счётчик совпадений под полем ввода */
+.search-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.search-row .match-count {
+    width: 100%;
+    text-align: right;
+    color: #ff9800;
+    font-size: 11px;
+    margin-top: 2px;
+    padding-right: 8px;
+    order: 10;
+}
+
+.search-row .search-input {
+    flex: 1;
+    min-width: 150px;
+}
+
+.match-count-row {
+    display: flex;
+    justify-content: flex-end;
+    padding: 2px 8px 4px;
+    border-bottom: 1px solid #3a3a3a;
+}
+
+.match-count-row .match-count {
+    color: #ff9800;
+    font-size: 11px;
+    font-weight: 600;
+}

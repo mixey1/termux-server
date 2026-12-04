@@ -1,20 +1,29 @@
-# Termux Server Backup
+# File Tree Viewer
 
-Backup of the SSH and FileBrowser server configuration for the Termux host at `192.168.1.4`.
+Веб-интерфейс для просмотра и управления файлами Termux через FastAPI.
 
-## Contents
+## Возможности
 
-- `.termux-services/` - Termux service startup scripts
-- `.filebrowser/tls.crt` - public TLS certificate
-- `cloudflared.yaml` - Cloudflare Tunnel ingress configuration
-- `docs/` - SSH, FileBrowser, and remote-access instructions
+- Просмотр дерева каталогов и файлов
+- Текстовый редактор с подсветкой синтаксиса
+- Просмотр изображений и PDF
+- Поиск текста в редакторе
+- Создание, переименование, копирование, перемещение и удаление
+- Защита паролем с cookie-сессией
 
-## Excluded secrets
+## Запуск
 
-The repository intentionally excludes private keys, credentials databases, logs, GitHub tokens, tunnel credential JSON files, and passwords. Store these separately in an encrypted location.
+```bash
+python3 app.py
+```
 
-## Services
+По умолчанию приложение запускается на `http://localhost:8444`.
 
-- SSH: TCP `8022`
-- FileBrowser HTTPS: TCP `8443`
-- Cloudflare Tunnel: configured in `cloudflared.yaml`
+## Настройка
+
+- `FILE_TREE_ROOT` — корневой каталог, доступный через приложение
+- `FILE_TREE_PORT` — порт веб-сервера
+- `FILE_TREE_PASSWORD` — пароль, если файл `.password` отсутствует
+- `FILEBROWSER_URL` — ссылка на внешний FileBrowser
+
+Пароль также можно сохранить в `~/.file-tree-viewer/.password`.

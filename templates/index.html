@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>File Tree Viewer</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/tomorrow-night-eighties.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/css/css.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/clike/clike.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/go/go.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/ruby/ruby.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/php/php.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/sql/sql.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/yaml/yaml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/shell/shell.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/markdown/markdown.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/toml/toml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/search/searchcursor.min.js"></script>
+</head>
+<body>
+<div class="xp-container">
+    <header class="xp-header">
+        <div class="xp-title">📁 X-File Tree</div>
+        <div class="xp-controls">
+            <input type="text" id="search" placeholder="🔍 Поиск..." />
+            <button id="toggle-hidden" class="xp-btn">👁️</button>
+            <button id="btn-up" class="xp-btn">⬆️</button>
+            <button id="btn-logout" class="xp-btn">🚪</button>
+        </div>
+    </header>
+    <main class="xp-main">
+        <aside class="xp-tree" id="tree-panel">
+            <div class="panel-header">Дерево</div>
+            <div id="tree" class="tree-scroll"></div>
+        </aside>
+        <div class="xp-divider" id="divider"></div>
+        <section class="xp-files" id="files-panel">
+            <div class="panel-header">
+                <span id="current-path">/</span>
+                <span id="selection-info" class="sel-info"></span>
+            </div>
+            <div id="files" class="files-scroll"></div>
+        </section>
+    </main>
+    <footer class="xp-footer">
+        <button id="btn-menu" class="xp-menu-btn">☰ Menu</button>
+        <button id="btn-back" class="xp-menu-btn">◀ Back</button>
+    </footer>
+</div>
+
+<div id="file-modal" class="modal" style="display:none;">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2 id="modal-title">Файл</h2>
+            <div class="modal-actions">
+                <button id="edit-btn" style="display:none;">✏️</button>
+                <button id="save-btn" style="display:none;">💾</button>
+                <button id="cancel-edit-btn" style="display:none;">Отмена</button>
+                <button id="modal-close" class="close-btn">×</button>
+            </div>
+        </div>
+        <div class="modal-body">
+            <div id="modal-loading" class="loading">Загрузка...</div>
+            <div id="modal-content"></div>
+            <div id="modal-error" class="error" style="display:none;"></div>
+        </div>
+    </div>
+</div>
+
+<div id="context-menu" class="context-menu" style="display:none;"></div>
+<div id="menu-popup" class="menu-popup" style="display:none;">
+    <div class="menu-item" data-action="new-file">📄 Новый файл</div>
+    <div class="menu-item" data-action="new-folder">📁 Новая папка</div>
+    <div class="menu-sep"></div>
+    <div class="menu-item" data-action="select-all">✅ Выделить всё</div>
+    <div class="menu-item" data-action="clear-selection">✕ Снять</div>
+    <div class="menu-sep"></div>
+    <div class="menu-item" data-action="copy-sel">📋 Копировать</div>
+    <div class="menu-item" data-action="move-sel">📦 Переместить</div>
+    <div class="menu-item danger" data-action="delete-sel">🗑️ Удалить</div>
+    <div class="menu-sep"></div>
+    <div class="menu-item" data-action="refresh">🔄 Обновить</div>
+    <div class="menu-item danger" data-action="logout">🚪 Выйти</div>
+</div>
+
+<script>
+const ROOT_DIR = "{{ root_dir }}";
+const FILEBROWSER_URL = "{{ filebrowser_url }}";
+let showHidden = localStorage.getItem('show_hidden') === 'true';
+let currentFolder = ROOT_DIR;
+let selectedItems = new Set();
+let contextTarget = null;
+let currentFileData = null;
+let editor = null;
+
+const fileIcons = {
+    folder:'📁', jpg:'🖼️', jpeg:'🖼️', png:'🖼️', gif:'🖼️', svg:'🖼️', webp:'🖼️',
+    py:'🐍', js:'📜', ts:'📜', html:'🌐', css:'🎨', json:'📋', xml:'📋', yaml:'📋',
+    sh:'⚙️', bash:'⚙️', txt:'📄', md:'📝', pdf:'📕', zip:'🗜️', mp4:'🎬', mp3:'🎵',
+    java:'☕', go:'🐹', rs:'🦀', c:'⚙️', cpp:'⚙️', default:'📄'
+};
+
+function getIcon(name, isDir) {
+    if (isDir) return '📁';
+    const ext = name.split('.').pop().toLowerCase();
+    return fileIcons[ext] || '📄';
+}
+
+function formatSize(b) {
+    if (b === 0) return '—';
+    const k = 1024, s = ['B','KB','MB','GB'];
+    const i = Math.floor(Math.log(b) / Math.log(k));
+    return (b / Math.pow(k, i)).toFixed(i === 0 ? 0 : 1) + s[i];
+}
+
+function escapeHtml(t) {
+    const d = document.createElement('div');
+    d.textContent = t;
+    return d.innerHTML;
+}
+
+async function loadTree() {
+    const tree = document.getElementById('tree');
+    tree.innerHTML = '<div class="loading">Загрузка...</div>';
+    try {
+        const r = await fetch('/api/tree?show_hidden=' + showHidden);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const data = await r.json();
+        tree.innerHTML = '';
+        const root = document.createElement('div');
+        root.className = 'tree-root';
+        root.innerHTML = '<div class="tree-item active" data-path="' + ROOT_DIR + '"><span class="tree-arrow">▾</span><span class="tree-icon">📁</span><span class="tree-name">HOME</span></div><div class="tree-children"></div>';
+        tree.appendChild(root);
+        await loadTreeChildren(root.querySelector('.tree-children'), ROOT_DIR);
+    } catch (e) {
+        tree.innerHTML = '<div class="error">' + e.message + '</div>';
+    }
+}
+
+async function loadTreeChildren(container, path) {
+    try {
+        const r = await fetch('/api/tree?path=' + encodeURIComponent(path) + '&show_hidden=' + showHidden);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const data = await r.json();
+        container.innerHTML = '';
+        const dirs = (data.children || []).filter(c => c.is_dir);
+        if (dirs.length === 0) {
+            container.innerHTML = '<div class="tree-empty">— нет папок —</div>';
+            return;
+        }
+        dirs.forEach(function(d) {
+            const div = document.createElement('div');
+            div.className = 'tree-item';
+            div.dataset.path = d.path;
+            div.innerHTML = '<span class="tree-arrow">▸</span><span class="tree-icon">📁</span><span class="tree-name">' + escapeHtml(d.name) + '</span>';
+            div.addEventListener('click', function(e) { e.stopPropagation(); toggleTreeNode(div, d.path); });
+            div.addEventListener('contextmenu', function(e) { e.preventDefault(); showContext(e, d, 'folder'); });
+            container.appendChild(div);
+        });
+    } catch (e) {
+        container.innerHTML = '<div class="error">' + e.message + '</div>';
+    }
+}
+
+function toggleTreeNode(item, path) {
+    const arrow = item.querySelector('.tree-arrow');
+    const isExpanded = arrow.textContent === '▾';
+    if (isExpanded) {
+        arrow.textContent = '▸';
+        const next = item.nextElementSibling;
+        if (next && next.classList.contains('tree-children')) next.style.display = 'none';
+    } else {
+        arrow.textContent = '▾';
+        let next = item.nextElementSibling;
+        if (!next || !next.classList.contains('tree-children')) {
+            next = document.createElement('div');
+            next.className = 'tree-children';
+            item.after(next);
+            loadTreeChildren(next, path);
+        } else {
+            next.style.display = 'block';
+        }
+    }
+    selectFolder(path);
+}
+
+function selectFolder(path) {
+    currentFolder = path;
+    document.querySelectorAll('.tree-item').forEach(function(el) { el.classList.remove('active'); });
+    const el = document.querySelector('.tree-item[data-path="' + path + '"]');
+    if (el) el.classList.add('active');
+    document.getElementById('current-path').textContent = path;
+    loadFiles(path);
+}
+
+async function loadFiles(path) {
+    const files = document.getElementById('files');
+    files.innerHTML = '<div class="loading">Загрузка...</div>';
+    selectedItems.clear();
+    updateSelectionInfo();
+    try {
+        const r = await fetch('/api/tree?path=' + encodeURIComponent(path) + '&show_hidden=' + showHidden);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const data = await r.json();
+        files.innerHTML = '';
+        if (!data.children || data.children.length === 0) {
+            files.innerHTML = '<div class="empty">Папка пуста</div>';
+            return;
+        }
+        data.children.forEach(function(item) {
+            const row = document.createElement('div');
+            row.className = 'file-row';
+            row.dataset.path = item.path;
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.className = 'file-check';
+            cb.addEventListener('click', function(e) { e.stopPropagation(); toggleSelect(item, cb); });
+            const icon = document.createElement('span');
+            icon.className = 'file-icon';
+            icon.textContent = getIcon(item.name, item.is_dir);
+            const name = document.createElement('span');
+            name.className = 'file-name';
+            name.textContent = item.name;
+            const size = document.createElement('span');
+            size.className = 'file-size';
+            size.textContent = item.is_dir ? '' : formatSize(item.size);
+            row.appendChild(cb);
+            row.appendChild(icon);
+            row.appendChild(name);
+            row.appendChild(size);
+            row.addEventListener('click', function() {
+                if (item.is_dir) { selectFolder(item.path); expandTreeTo(item.path); }
+                else openFileModal(item);
+            });
+            row.addEventListener('contextmenu', function(e) { e.preventDefault(); showContext(e, item, item.is_dir ? 'folder' : 'file'); });
+            files.appendChild(row);
+        });
+    } catch (e) {
+        files.innerHTML = '<div class="error">' + e.message + '</div>';
+    }
+}
+
+function expandTreeTo(path) {
+    const parts = path.replace(ROOT_DIR, '').split('/').filter(Boolean);
+    let cur = ROOT_DIR;
+    parts.forEach(function(p, i) {
+        cur = cur + '/' + p;
+        const item = document.querySelector('.tree-item[data-path="' + cur + '"]');
+        if (item) {
+            const arrow = item.querySelector('.tree-arrow');
+            if (arrow.textContent === '▸') {
+                arrow.textContent = '▾';
+                let next = item.nextElementSibling;
+                if (!next || !next.classList.contains('tree-children')) {
+                    next = document.createElement('div');
+                    next.className = 'tree-children';
+                    item.after(next);
+                    loadTreeChildren(next, cur);
+                } else { next.style.display = 'block'; }
+            }
+            if (i === parts.length - 1) {
+                document.querySelectorAll('.tree-item').forEach(function(el) { el.classList.remove('active'); });
+                item.classList.add('active');
+            }
+        }
+    });
+}
+
+function toggleSelect(item, cb) {
+    if (selectedItems.has(item.path)) { selectedItems.delete(item.path); cb.checked = false; }
+    else { selectedItems.add(item.path); cb.checked = true; }
+    updateSelectionInfo();
+}
+
+function updateSelectionInfo() {
+    document.getElementById('selection-info').textContent = selectedItems.size > 0 ? 'Выбрано: ' + selectedItems.size : '';
+}
+
+function clearSelection() {
+    selectedItems.clear();
+    document.querySelectorAll('.file-check').forEach(function(c) { c.checked = false; });
+    updateSelectionInfo();
+}
+
+function showContext(e, node, type) {
+    contextTarget = { node: node, type: type };
+    const menu = document.getElementById('context-menu');
+    let items = [];
+    if (type === 'folder') {
+        items = [
+            {a:'open', l:'📂 Открыть'},
+            {a:'new-file', l:'📄 Новый файл'},
+            {a:'new-folder', l:'📁 Новая папка'},
+            {sep:true},
+            {a:'rename', l:'✍️ Переименовать'},
+            {a:'copy', l:'📋 Копировать'},
+            {a:'move', l:'📦 Переместить'},
+            {sep:true},
+            {a:'delete', l:'🗑️ Удалить', danger:true}
+        ];
+    } else {
+        items = [
+            {a:'open', l:'📂 Открыть'},
+            {a:'edit', l:'✏️ Редактировать'},
+            {sep:true},
+            {a:'rename', l:'✍️ Переименовать'},
+            {a:'copy', l:'📋 Копировать'},
+            {a:'move', l:'📦 Переместить'},
+            {sep:true},
+            {a:'delete', l:'🗑️ Удалить', danger:true}
+        ];
+    }
+    menu.innerHTML = items.map(function(i) {
+        if (i.sep) return '<div class="menu-sep"></div>';
+        return '<div class="menu-item' + (i.danger ? ' danger' : '') + '" data-action="' + i.a + '">' + i.l + '</div>';
+    }).join('');
+    menu.style.display = 'block';
+    const x = Math.min(e.pageX || (e.touches && e.touches[0].pageX) || 0, window.innerWidth - 220);
+    const y = Math.min(e.pageY || (e.touches && e.touches[0].pageY) || 0, window.innerHeight - menu.offsetHeight - 10);
+    menu.style.left = x + 'px';
+    menu.style.top = y + 'px';
+}
+
+function hideContext() { document.getElementById('context-menu').style.display = 'none'; }
+function hideMenuPopup() { document.getElementById('menu-popup').style.display = 'none'; }
+
+document.addEventListener('click', function(e) {
+    const cm = document.getElementById('context-menu');
+    const mp = document.getElementById('menu-popup');
+    if (cm.style.display === 'block' && !cm.contains(e.target)) hideContext();
+    if (mp.style.display === 'block' && !mp.contains(e.target) && e.target.id !== 'btn-menu') hideMenuPopup();
+});
+
+document.addEventListener('touchstart', function(e) {
+    const cm = document.getElementById('context-menu');
+    const mp = document.getElementById('menu-popup');
+    const t = e.target;
+    if (cm.style.display === 'block' && !cm.contains(t)) hideContext();
+    if (mp.style.display === 'block' && !mp.contains(t) && t.id !== 'btn-menu') hideMenuPopup();
+}, {passive: true});
+
+document.addEventListener('wheel', function() { hideContext(); hideMenuPopup(); }, {passive: true});
+
+document.getElementById('context-menu').addEventListener('click', function(e) {
+    const item = e.target.closest('.menu-item');
+    if (!item) return;
+    e.stopPropagation();
+    const action = item.dataset.action;
+    hideContext();
+    handleAction(action);
+});
+
+async function handleAction(action) {
+    try {
+        if (action === 'open') {
+            if (contextTarget.type === 'file') openFileModal(contextTarget.node);
+            else selectFolder(contextTarget.node.path);
+        } else if (action === 'edit') {
+            await openFileModal(contextTarget.node);
+            setTimeout(enableEditing, 300);
+        } else if (action === 'new-file' || action === 'new-folder') {
+            const parent = contextTarget ? contextTarget.node.path : currentFolder;
+            const name = prompt(action === 'new-file' ? 'Имя файла:' : 'Имя папки:');
+            if (!name) return;
+            const r = await fetch('/api/file/create?path=' + encodeURIComponent(parent), {
+                method: 'POST', headers: {'Content-Type':'application/json'},
+                body: JSON.stringify({name: name, is_dir: action === 'new-folder'})
+            });
+            if (!r.ok) throw new Error((await r.json()).detail || r.status);
+            loadFiles(currentFolder); loadTree();
+        } else if (action === 'rename') {
+            const newName = prompt('Новое имя:', contextTarget.node.name);
+            if (!newName || newName === contextTarget.node.name) return;
+            const r = await fetch('/api/file/rename?path=' + encodeURIComponent(contextTarget.node.path), {
+                method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(newName)
+            });
+            if (!r.ok) throw new Error((await r.json()).detail || r.status);
+            loadFiles(currentFolder); loadTree();
+        } else if (action === 'copy' || action === 'move') {
+            const dest = prompt('Куда:', currentFolder);
+            if (!dest) return;
+            const src = contextTarget.node.path;
+            const name = src.split('/').pop();
+            const r = await fetch('/api/file/' + action + '?source=' + encodeURIComponent(src) + '&dest=' + encodeURIComponent(dest + '/' + name), {method:'POST'});
+            if (!r.ok) throw new Error((await r.json()).detail || r.status);
+            loadFiles(currentFolder); loadTree();
+        } else if (action === 'delete') {
+            if (!confirm('Удалить ' + contextTarget.node.name + '?')) return;
+            const r = await fetch('/api/file?path=' + encodeURIComponent(contextTarget.node.path), {method:'DELETE'});
+            if (!r.ok) throw new Error((await r.json()).detail || r.status);
+            loadFiles(currentFolder); loadTree();
+        } else if (action === 'select-all') {
+            document.querySelectorAll('.file-row').forEach(function(row) {
+                const cb = row.querySelector('.file-check');
+                if (cb && !cb.checked) { cb.checked = true; selectedItems.add(row.dataset.path); }
+            });
+            updateSelectionInfo();
+        } else if (action === 'clear-selection') { clearSelection(); }
+        else if (action === 'refresh') { loadFiles(currentFolder); loadTree(); }
+        else if (action === 'logout') {
+            await fetch('/api/logout', {method:'POST'});
+            window.location.href = '/login';
+        } else if (action === 'copy-sel' || action === 'move-sel') {
+            if (selectedItems.size === 0) { alert('Ничего не выбрано'); return; }
+            const dest = prompt('Папка назначения:', currentFolder);
+            if (!dest) return;
+            for (const path of selectedItems) {
+                const name = path.split('/').pop();
+                await fetch('/api/file/' + (action === 'copy-sel' ? 'copy' : 'move') + '?source=' + encodeURIComponent(path) + '&dest=' + encodeURIComponent(dest + '/' + name), {method:'POST'});
+            }
+            clearSelection(); loadFiles(currentFolder); loadTree();
+        } else if (action === 'delete-sel') {
+            if (selectedItems.size === 0) return;
+            if (!confirm('Удалить ' + selectedItems.size + ' элементов?')) return;
+            for (const path of selectedItems) {
+                await fetch('/api/file?path=' + encodeURIComponent(path), {method:'DELETE'});
+            }
+            clearSelection(); loadFiles(currentFolder); loadTree();
+        }
+    } catch (err) { alert('Ошибка: ' + err.message); }
+}
+
+async function openFileModal(node) {
+    const modal = document.getElementById('file-modal');
+    modal.style.display = 'flex';
+    document.getElementById('modal-title').textContent = node.name;
+    document.getElementById('modal-loading').style.display = 'block';
+    document.getElementById('modal-content').innerHTML = '';
+    document.getElementById('modal-error').style.display = 'none';
+    document.getElementById('edit-btn').style.display = 'none';
+    document.getElementById('save-btn').style.display = 'none';
+    document.getElementById('cancel-edit-btn').style.display = 'none';
+    if (editor) { editor.toTextArea(); editor = null; }
+    try {
+        const r = await fetch('/api/file?path=' + encodeURIComponent(node.path));
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        currentFileData = await r.json();
+        document.getElementById('modal-loading').style.display = 'none';
+        if (currentFileData.error) {
+            document.getElementById('modal-error').textContent = currentFileData.error;
+            document.getElementById('modal-error').style.display = 'block';
+            return;
+        }
+        if (currentFileData.type === 'text') { renderText(currentFileData); document.getElementById('edit-btn').style.display = 'inline-block'; }
+        else if (currentFileData.type === 'image') document.getElementById('modal-content').innerHTML = '<img src="data:image/' + currentFileData.extension.slice(1) + ';base64,' + currentFileData.content + '" class="preview-image" />';
+        else if (currentFileData.type === 'pdf') document.getElementById('modal-content').innerHTML = '<iframe src="' + currentFileData.url + '" class="pdf-viewer"></iframe>';
+        else document.getElementById('modal-content').innerHTML = '<div class="binary-info"><p>📦 Бинарный файл</p><p>Размер: ' + formatSize(currentFileData.size) + '</p><a href="' + currentFileData.url + '" download class="download-btn">⬇️ Скачать</a></div>';
+    } catch (e) {
+        document.getElementById('modal-loading').style.display = 'none';
+        document.getElementById('modal-error').textContent = 'Ошибка: ' + e.message;
+        document.getElementById('modal-error').style.display = 'block';
+    }
+}
+
+function renderText(data) {
+    const ext = data.extension.slice(1);
+    const modes = {'py':'python','js':'javascript','ts':'javascript','html':'htmlmixed','xml':'xml','css':'css','json':{name:'javascript',json:true},'yaml':'yaml','sh':'shell','bash':'shell','md':'markdown','go':'go','rs':'rust','rb':'ruby','php':'php','sql':'sql','toml':'toml','c':'text/x-csrc','cpp':'text/x-c++src','java':'text/x-java'};
+    const mode = modes[ext];
+    const c = document.getElementById('modal-content');
+    if (mode) {
+        const ta = document.createElement('textarea');
+        ta.value = data.content;
+        c.innerHTML = '';
+        c.appendChild(ta);
+        editor = CodeMirror.fromTextArea(ta, {mode: mode, theme:'tomorrow-night-eighties', lineNumbers:true, readOnly:true, lineWrapping:true, tabSize:4,
+            extraKeys:{"Ctrl-F":function(cm){openSearchPanel(cm,false);},"Ctrl-H":function(cm){openSearchPanel(cm,true);}}});
+        editor.setSize(null, '60vh');
+        // Обработчик клика для мобильных устройств
+        editor.on('mousedown', function() {
+            setTimeout(function() {
+                editor.focus();
+                const input = editor.getInputField();
+                if (input) input.focus();
+            }, 10);
+        });
+    } else {
+        c.innerHTML = '<pre class="plain-text">' + escapeHtml(data.content) + '</pre>';
+    }
+}
+
+function openSearchPanel(cm, withReplace) {
+    const wrap = cm.getWrapperElement();
+    const old = wrap.querySelector('.search-replace-panel');
+    if (old) old.remove();
+
+    const panel = document.createElement('div');
+    panel.className = 'search-replace-panel';
+    panel.innerHTML =
+        '<div class="search-row">' +
+            '<input type="text" class="search-input" placeholder="Найти..." autocomplete="off" />' +
+            '<button type="button" class="btn-prev" title="Предыдущее">◀</button>' +
+            '<button type="button" class="btn-next" title="Следующее">▶</button>' +
+            '<button type="button" class="btn-close" title="Закрыть">×</button>' +
+        '</div>' +
+        '<div class="match-count-row"><span class="match-count">0 совпадений</span></div>' +
+        (withReplace ?
+            '<div class="replace-row">' +
+                '<input type="text" class="replace-input" placeholder="Заменить на..." autocomplete="off" />' +
+                '<button type="button" class="btn-replace">Заменить</button>' +
+                '<button type="button" class="btn-replace-all">Все</button>' +
+            '</div>' : '');
+    wrap.appendChild(panel);
+
+    const si = panel.querySelector('.search-input');
+    const ri = panel.querySelector('.replace-input');
+    const mc = panel.querySelector('.match-count');
+    const btnPrev = panel.querySelector('.btn-prev');
+    const btnNext = panel.querySelector('.btn-next');
+    const btnClose = panel.querySelector('.btn-close');
+
+    let cursor = null;
+    let markers = [];
+
+    function getCursor(q, from) {
+        return cm.getSearchCursor(q, from, true);
+    }
+
+    function clearMarkers() {
+        markers.forEach(function(m) { try { m.clear(); } catch(e) {} });
+        markers = [];
+    }
+
+    function highlightAll(q) {
+        clearMarkers();
+        if (!q) return;
+        const cur = getCursor(q, {line: 0, ch: 0});
+        while (cur.findNext()) {
+            markers.push(cm.markText(cur.from(), cur.to(), {className: 'cm-search-highlight'}));
+        }
+    }
+
+    function countMatches(q) {
+        if (!q) return 0;
+        let n = 0;
+        const cur = getCursor(q, {line: 0, ch: 0});
+        while (cur.findNext()) n++;
+        return n;
+    }
+
+    function refresh() {
+        const q = si.value;
+        mc.textContent = countMatches(q) + ' совпадений';
+        highlightAll(q);
+        cursor = null;
+    }
+
+    function doNext() {
+        const q = si.value;
+        if (!q) return;
+        if (!cursor) cursor = getCursor(q, {line: 0, ch: 0});
+        if (!cursor.findNext()) {
+            cursor = getCursor(q, {line: 0, ch: 0});
+            if (!cursor.findNext()) return;
+        }
+        cm.setSelection(cursor.from(), cursor.to());
+        cm.scrollIntoView({from: cursor.from(), to: cursor.to()}, 20);
+    }
+
+    function doPrev() {
+        const q = si.value;
+        if (!q) return;
+        const last = cm.lastLine();
+        if (!cursor) cursor = getCursor(q, {line: last, ch: cm.getLine(last).length});
+        if (!cursor.findPrevious()) {
+            cursor = getCursor(q, {line: last, ch: cm.getLine(last).length});
+            if (!cursor.findPrevious()) return;
+        }
+        cm.setSelection(cursor.from(), cursor.to());
+        cm.scrollIntoView({from: cursor.from(), to: cursor.to()}, 20);
+    }
+
+    function closePanel() {
+        clearMarkers();
+        panel.remove();
+    }
+
+    // === ГЛОБАЛЬНЫЙ ОБРАБОТЧИК НА DOCUMENT В CAPTURE PHASE ===
+    // Это перехватывает стрелки ДО того как CodeMirror их увидит
+    const globalKeyHandler = function(e) {
+        if (!document.body.contains(panel)) return;
+        
+        if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+            doPrev();
+            return false;
+        } else if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+            doNext();
+            return false;
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+            if (e.shiftKey) doPrev(); else doNext();
+            return false;
+        } else if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+            closePanel();
+            return false;
+        }
+    };
+    
+    // Добавляем в capture phase — срабатывает раньше всех
+    document.addEventListener('keydown', globalKeyHandler, true);
+
+    // Обработчики на конкретных элементах
+    si.addEventListener('input', refresh);
+    
+    btnPrev.addEventListener('click', function(e) { 
+        e.preventDefault(); 
+        e.stopPropagation();
+        doPrev(); 
+        si.focus(); 
+    });
+    
+    btnNext.addEventListener('click', function(e) { 
+        e.preventDefault(); 
+        e.stopPropagation();
+        doNext(); 
+        si.focus(); 
+    });
+    
+    btnClose.addEventListener('click', function(e) { 
+        e.preventDefault(); 
+        e.stopPropagation();
+        closePanel(); 
+    });
+
+    if (ri) {
+        const btnRep = panel.querySelector('.btn-replace');
+        const btnRepAll = panel.querySelector('.btn-replace-all');
+        btnRep.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (cursor && ri.value !== undefined) { 
+                cursor.replace(ri.value); 
+                doNext(); 
+                refresh(); 
+            }
+            si.focus();
+        });
+        btnRepAll.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const q = si.value;
+            if (!q) return;
+            const cur = getCursor(q, {line: 0, ch: 0});
+            let n = 0;
+            while (cur.findNext()) { 
+                cur.replace(ri.value); 
+                n++; 
+            }
+            alert('Заменено: ' + n);
+            refresh();
+            si.focus();
+        });
+    }
+
+    si.focus();
+    refresh();
+}
+
+function enableEditing() {
+    if (!editor) return;
+    editor.setOption('readOnly', false);
+    // Для мобильных устройств нужен явный фокус с задержкой
+    setTimeout(function() {
+        editor.focus();
+        // На мобильных нужно показать клавиатуру
+        const input = editor.getInputField();
+        if (input) {
+            input.focus();
+            input.click();
+        }
+    }, 100);
+    document.getElementById('edit-btn').style.display = 'none';
+    document.getElementById('save-btn').style.display = 'inline-block';
+    document.getElementById('cancel-edit-btn').style.display = 'inline-block';
+}
+
+async function saveFile() {
+    if (!editor) return;
+    const r = await fetch('/api/file/save?path=' + encodeURIComponent(currentFileData.path), {
+        method:'POST', headers:{'Content-Type':'text/plain'}, body: editor.getValue()
+    });
+    if (!r.ok) { alert('Ошибка'); return; }
+    currentFileData.content = editor.getValue();
+    editor.setOption('readOnly', true);
+    document.getElementById('edit-btn').style.display = 'inline-block';
+    document.getElementById('save-btn').style.display = 'none';
+    document.getElementById('cancel-edit-btn').style.display = 'none';
+    alert('✓ Сохранено');
+}
+
+function cancelEditing() {
+    if (!editor) return;
+    editor.setValue(currentFileData.content);
+    editor.setOption('readOnly', true);
+    document.getElementById('edit-btn').style.display = 'inline-block';
+    document.getElementById('save-btn').style.display = 'none';
+    document.getElementById('cancel-edit-btn').style.display = 'none';
+}
+
+document.getElementById('edit-btn').addEventListener('click', enableEditing);
+document.getElementById('save-btn').addEventListener('click', saveFile);
+document.getElementById('cancel-edit-btn').addEventListener('click', cancelEditing);
+document.getElementById('modal-close').addEventListener('click', function() { document.getElementById('file-modal').style.display = 'none'; if (editor) { editor.toTextArea(); editor = null; } });
+document.getElementById('file-modal').addEventListener('click', function(e) { if (e.target.id === 'file-modal') { e.target.style.display = 'none'; if (editor) { editor.toTextArea(); editor = null; } } });
+
+document.getElementById('btn-menu').addEventListener('click', function(e) {
+    e.stopPropagation();
+    const mp = document.getElementById('menu-popup');
+    mp.style.display = mp.style.display === 'block' ? 'none' : 'block';
+    mp.style.bottom = '60px';
+    mp.style.left = '16px';
+});
+document.getElementById('menu-popup').addEventListener('click', function(e) {
+    const item = e.target.closest('.menu-item');
+    if (!item) return;
+    const action = item.dataset.action;
+    hideMenuPopup();
+    contextTarget = { node: { path: currentFolder, name: '' }, type: 'folder' };
+    handleAction(action);
+});
+document.getElementById('btn-back').addEventListener('click', goUp);
+document.getElementById('btn-up').addEventListener('click', goUp);
+
+function goUp() {
+    if (currentFolder === ROOT_DIR) return;
+    const parent = currentFolder.split('/').slice(0, -1).join('/') || ROOT_DIR;
+    selectFolder(parent);
+}
+
+document.getElementById('btn-logout').addEventListener('click', function() {
+    fetch('/api/logout', {method:'POST'});
+    window.location.href = '/login';
+});
+
+document.getElementById('toggle-hidden').addEventListener('click', function() {
+    showHidden = !showHidden;
+    localStorage.setItem('show_hidden', showHidden);
+    document.getElementById('toggle-hidden').textContent = showHidden ? '🙈' : '👁️';
+    loadTree(); loadFiles(currentFolder);
+});
+
+document.getElementById('search').addEventListener('input', function(e) {
+    const q = e.target.value.toLowerCase();
+    document.querySelectorAll('.file-row').forEach(function(row) {
+        const name = row.querySelector('.file-name').textContent.toLowerCase();
+        row.style.display = (!q || name.includes(q)) ? '' : 'none';
+    });
+});
+
+(function() {
+    const divider = document.getElementById('divider');
+    const treePanel = document.getElementById('tree-panel');
+    let dragging = false;
+
+    function startDrag(e) {
+        dragging = true;
+        divider.classList.add('touch-active');
+        if (e.cancelable) e.preventDefault();
+    }
+    function doDrag(e) {
+        if (!dragging) return;
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const w = Math.max(120, Math.min(window.innerWidth * 0.7, clientX - treePanel.getBoundingClientRect().left));
+        treePanel.style.width = w + 'px';
+    }
+    function endDrag() {
+        dragging = false;
+        divider.classList.remove('touch-active');
+    }
+
+    divider.addEventListener('mousedown', startDrag);
+    document.addEventListener('mousemove', doDrag);
+    document.addEventListener('mouseup', endDrag);
+
+    divider.addEventListener('touchstart', startDrag, {passive: false});
+    document.addEventListener('touchmove', doDrag, {passive: false});
+    document.addEventListener('touchend', endDrag);
+    document.addEventListener('touchcancel', endDrag);
+})();
+
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        hideContext();
+        hideMenuPopup();
+        document.getElementById('file-modal').style.display = 'none';
+        if (editor) { editor.toTextArea(); editor = null; }
+    }
+});
+
+// Глобальный перехват Ctrl+F и Ctrl+H — открываем наш поиск вместо браузерного
+document.addEventListener('keydown', function(e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (editor) {
+            openSearchPanel(editor, false);
+        }
+    }
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'h' || (e.altKey && e.key === 'f'))) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (editor) {
+            openSearchPanel(editor, true);
+        }
+    }
+}, true);
+
+document.getElementById('toggle-hidden').textContent = showHidden ? '🙈' : '👁️';
+loadTree();
+loadFiles(currentFolder);
+</script>
+</body>
+</html>
